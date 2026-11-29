@@ -55,7 +55,7 @@
   const FAQS = [
     ["Kya apni property hona zaroori hai?", "Nahi. Arbitrage ka matlab hi ye hai: landlord ki ijazat se apartment kiraye pe lein, set karein, aur short stays pe chalayein. Course mein poora tareeqa hai."],
     ["Course kis zabaan mein hai?", "Roman Urdu / Urdu mein, aasaan alfaaz mein. Screen pe numbers aur notes saath chalte hain."],
-    ["Payment ke baad access kab milta hai?", "Account banayein, JazzCash, Easypaisa ya bank se Rs 5,000 bhejein aur screenshot upload karein. Payment confirm hote hi saare lessons aur toolkit aap ke account mein khul jaate hain."],
+    ["Payment ke baad access kab milta hai?", "Account banayein, JazzCash, Easypaisa ya SadaPay se Rs 5,000 bhejein aur screenshot upload karein. Payment confirm hote hi saare lessons aur toolkit aap ke account mein khul jaate hain."],
     ["Kya main course download kar sakta hoon?", "Nahi. Course sirf website pe stream hota hai, aap ke apne account se. Har video pe aap ka watermark hota hai aur ek waqt mein ek device pe chalta hai."],
     ["Mobile pe chalega?", "Haan. Phone, tablet aur laptop, sab pe. Full screen bhi kar sakte hain."],
     ["Co-hosting bhi sikhaya gaya hai?", "Module 8 mein co-hosting ka concept aur Ember Rentals jaisa model samjhaya gaya hai. Deep co-hosting (owners, deals, scaling) live mentorship ka hissa hai."],

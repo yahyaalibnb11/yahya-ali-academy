@@ -8,6 +8,8 @@ const DEVICE = (() => {
     return v;
   } catch { return "nostore-" + Math.random().toString(36).slice(2); }
 })();
+/* Opened from a password-reset email link? (read before the client clears the URL) */
+const IS_RECOVERY = /type=recovery/.test(location.hash);
 const sb = supabase.createClient(A.supabaseUrl, A.supabaseKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: "ya-academy-auth" },
 });

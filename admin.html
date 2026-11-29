@@ -143,9 +143,22 @@
       <div><b>${esc(s.full_name || "-")}</b><small style="color:var(--mute);display:block">${esc(s.email)} · ${esc(s.phone || "")}</small></div>
       <div><span class="chip ${s.status === "active" ? "ok" : ""}">${s.status === "active" ? "Enrolled" : s.status === "revoked" ? "Revoked" : "Free"}</span></div>
       <div><small style="color:var(--mute)">${esc(s.device || "no device")}${s.last_seen ? " · " + fmtDate(s.last_seen) : ""}</small></div>
-      <div class="acts">${s.status === "active" ? `<button class="btn btn-sm btn-no" data-rev="${s.id}">Access band</button>` : `<button class="btn btn-sm btn-ok" data-grant="${s.id}">Access dein</button>`}<button class="btn btn-sm btn-ghost" data-dev="${s.id}">Device reset</button></div></div>`).join("") : `<div class="empty">Koi student nahi mila.</div>`;
+      <div class="acts">${s.status === "active" ? `<button class="btn btn-sm btn-no" data-rev="${s.id}">Access band</button>` : `<button class="btn btn-sm btn-ok" data-grant="${s.id}">Access dein</button>`}<button class="btn btn-sm btn-ghost" data-dev="${s.id}">Device reset</button><button class="btn btn-sm btn-ghost" data-pw="${s.id}">Naya password</button></div></div>`).join("") : `<div class="empty">Koi student nahi mila.</div>`;
     $("#stuList").querySelectorAll("[data-grant],[data-rev]").forEach((b) => (b.onclick = async () => { await sb.rpc("acad_set_access", { p_user: b.dataset.grant || b.dataset.rev, p_active: !!b.dataset.grant }); toast("Update ho gaya"); load(); }));
     $("#stuList").querySelectorAll("[data-dev]").forEach((b) => (b.onclick = async () => { await sb.rpc("acad_reset_device", { p_user: b.dataset.dev }); toast("Device reset. Student agli dafa login pe naya device use kar sakta hai."); load(); }));
+    $("#stuList").querySelectorAll("[data-pw]").forEach((b) => (b.onclick = async () => {
+      const s = students.find((x) => x.id === b.dataset.pw) || {};
+      const row = b.closest(".acts");
+      if (!row.querySelector("[data-yes]")) { row.insertAdjacentHTML("beforeend", `<span class="pwq"><small style="color:var(--mute)">${esc(s.full_name || "Student")} ka purana password band ho jayega.</small> <button class="btn btn-sm btn-ok" data-yes type="button">Haan, naya banayein</button></span>`); row.querySelector("[data-yes]").onclick = () => newPass(s, row); }
+    }));
+  }
+  async function newPass(s, row) {
+    const btn = row.querySelector("[data-yes]"); btn.disabled = true; btn.textContent = "Ruk jayein…";
+    const r = await fn("acad-admin-pass", { user_id: s.id });
+    if (!r.ok || !r.data?.password) { btn.disabled = false; btn.textContent = "Dobara try karein"; return toast("Password reset nahi hua."); }
+    const msg = `Assalam o Alaikum ${s.full_name || ""}! Aap ka Yahya Ali Academy ka naya password: ${r.data.password}\nLogin: ${location.origin}${location.pathname.replace(/admin\.html$/, "portal.html")}\nEmail: ${s.email}`;
+    row.querySelector(".pwq").innerHTML = `<b class="mono" style="font-size:16px">${esc(r.data.password)}</b> <button class="btn btn-sm btn-ghost" data-cp type="button">Message copy karein</button>`;
+    row.querySelector("[data-cp]").onclick = async () => { try { await navigator.clipboard.writeText(msg); toast("Copy ho gaya. Student ko WhatsApp pe bhej dein."); } catch { window.prompt("Copy karein:", msg); } };
   }
   $("#q").oninput = renderStudents;
   boot();

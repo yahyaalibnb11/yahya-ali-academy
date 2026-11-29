@@ -23,13 +23,18 @@
     e.preventDefault(); busy(e.target, true);
     const { error } = await sb.auth.signInWithPassword({ email: $("#liEmail").value.trim(), password: $("#liPass").value });
     busy(e.target, false);
-    if (error) return authMsg(/confirm/i.test(error.message) ? "Pehle apni email confirm karein (inbox ya spam check karein)." : "Email ya password ghalat hai.", "err");
+    if (error) return authMsg(/confirm/i.test(error.message) ? "Pehle apni email confirm karein (inbox ya spam check karein)."
+      : error.status === 429 || /rate|many/i.test(error.message) ? "Bohat zyada koshishein. 5 minute baad dobara try karein."
+      : !error.status || /fetch|network/i.test(error.message) ? "Internet connection check kar ke dobara try karein."
+      : "Email ya password ghalat hai. Caps Lock band hai? Ya \"Password bhool gaye?\" dabayein.", "err");
     await afterLogin(true);
   };
   $("#fSignup").onsubmit = async (e) => {
     e.preventDefault(); busy(e.target, true);
     const name = $("#suName").value.trim(), phone = $("#suPhone").value.trim();
-    const email = $("#suEmail").value.trim(), password = $("#suPass").value;
+    const email = $("#suEmail").value.trim().toLowerCase(), password = $("#suPass").value;
+    const fix = emailTypo(email);
+    if (fix) { busy(e.target, false); $("#suEmail").value = fix; return authMsg(`Email check karein: kya aap ka matlab "${fix}" hai? Maine theek kar diya, ab dobara "Account banayein" dabayein.`, "err"); }
     const r = await fn("acad-signup", { name, phone, email, password });
     if (!r.ok) {
       busy(e.target, false);
@@ -45,9 +50,31 @@
   $("#forgot").onclick = async () => {
     const email = $("#liEmail").value.trim();
     if (!email) return authMsg("Pehle upar apni email likhein, phir dobara dabayein.", "err");
-    await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
-    authMsg("Password reset link aap ki email pe bhej diya hai.", "ok");
+    const b = $("#forgot"); b.disabled = true;
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    b.disabled = false;
+    if (error && (error.status === 429 || /rate|seconds/i.test(error.message))) return authMsg("Abhi abhi link bheja gaya hai. Thori der baad dobara try karein.", "err");
+    authMsg("Agar is email ka account hai to reset link bhej diya hai (spam folder bhi check karein). Email na aaye to course support se naya password mangwa lein.", "ok");
   };
+  function showNewPass() {
+    show("auth"); $(".seg").hidden = true; $("#fLogin").hidden = true; $("#fSignup").hidden = true; $("#fNewPass").hidden = false;
+    authMsg("Apna naya password likhein.", "");
+  }
+  $("#fNewPass").onsubmit = async (e) => {
+    e.preventDefault(); busy(e.target, true);
+    const { error } = await sb.auth.updateUser({ password: $("#npPass").value });
+    busy(e.target, false);
+    if (error) return authMsg(/different|same/i.test(error.message) ? "Naya password purane se mukhtalif rakhein." : "Link purana ho gaya hai. Login page pe dobara \"Password bhool gaye?\" dabayein.", "err");
+    $(".seg").hidden = false; $("#fNewPass").hidden = true; toast("Password badal gaya.");
+    history.replaceState(null, "", location.pathname); await afterLogin(true);
+  };
+  const DOMAINS = ["gmail.com", "yahoo.com", "hotmail.com", "outlook.com", "icloud.com", "live.com"];
+  function emailTypo(email) {
+    const [u, d] = email.split("@"); if (!u || !d || DOMAINS.includes(d)) return null;
+    const lev = (a, b) => { const m = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { let p = m[0]; m[0] = i; for (let j = 1; j <= b.length; j++) { const t = m[j]; m[j] = Math.min(m[j] + 1, m[j - 1] + 1, p + (a[i - 1] === b[j - 1] ? 0 : 1)); p = t; } } return m[b.length]; };
+    const best = DOMAINS.map((x) => [lev(d, x), x]).sort((a, b) => a[0] - b[0])[0];
+    return best[0] > 0 && best[0] <= 2 ? `${u}@${best[1]}` : null;
+  }
 
   async function afterLogin(fresh) {
     const { data: { user } } = await sb.auth.getUser();
@@ -159,7 +186,7 @@
       return;
     }
     const methods = Object.entries(A.payments);
-    const label = { jazzcash: "JazzCash", easypaisa: "Easypaisa", bank: "Bank transfer" };
+    const label = { jazzcash: "JazzCash", easypaisa: "Easypaisa", sadapay: "SadaPay", bank: "Bank transfer" };
     box.innerHTML = `
       ${S.pay?.status === "rejected" ? `<div class="note err">Pichli payment confirm nahi ho saki${S.pay.note ? ": " + esc(S.pay.note) : ""}. Dobara details bhejein.</div>` : ""}
       ${A.gateway ? `<button class="btn btn-primary" id="payOnline" type="button">Online pay karein (${esc(A.gateway.name)})</button><p class="fine" style="text-align:center">ya manual payment:</p>` : ""}
@@ -173,9 +200,10 @@
       </form>`;
     const acct = () => {
       const k = box.querySelector("input[name=m]:checked").value, rows = Object.entries(A.payments[k]).filter(([, v]) => v);
-      $("#acct").innerHTML = rows.length ? `<dl style="margin:0;display:grid;gap:8px">${rows.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd class="mono">${esc(b)}</dd></div>`).join("")}<div><dt>Amount</dt><dd class="mono">${rs(C.price)}</dd></div></dl>` : `<span class="muted">Account details jald yahan shamil hongi.</span>`;
+      $("#acct").innerHTML = rows.length ? `<dl style="margin:0;display:grid;gap:8px">${rows.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd class="mono">${esc(b)}${/number|IBAN/i.test(a) ? ` <button class="link cp" type="button" data-cp="${esc(b)}">Copy</button>` : ""}</dd></div>`).join("")}<div><dt>Amount</dt><dd class="mono">${rs(C.price)}</dd></div></dl>` : `<span class="muted">Account details jald yahan shamil hongi.</span>`;
     };
     box.querySelectorAll("input[name=m]").forEach((r) => (r.onchange = acct)); acct();
+    box.onclick = async (ev) => { const c = ev.target.closest("[data-cp]"); if (!c) return; try { await navigator.clipboard.writeText(c.dataset.cp); toast("Number copy ho gaya."); } catch { toast(c.dataset.cp); } };
     $("#pFile").onchange = (e) => ($("#pFileName").textContent = e.target.files[0]?.name || "JPG ya PNG, 6MB tak");
     $("#fPay").onsubmit = async (e) => {
       e.preventDefault(); busy(e.target, true);
@@ -227,9 +255,10 @@
   (async () => {
     const want = location.hash.slice(1);
     const { data: { session } } = await sb.auth.getSession();
+    if (IS_RECOVERY && session) return showNewPass();
     if (session) return afterLogin(false);
     show("auth"); tab(want === "enroll" ? "signup" : "login");
     if (want === "preview" || want === "enroll") authMsg(want === "preview" ? "Free preview ke liye 30 second mein account banayein." : "Enroll karne ke liye pehle account banayein.", "");
   })();
-  sb.auth.onAuthStateChange((ev) => { if (ev === "PASSWORD_RECOVERY") { const p = window.prompt ? null : null; toast("Naya password set karne ke liye neeche form istemal karein."); } });
+  sb.auth.onAuthStateChange((ev) => { if (ev === "PASSWORD_RECOVERY") showNewPass(); });
 })();

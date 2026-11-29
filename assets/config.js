@@ -17,8 +17,8 @@ window.ACADEMY = {
 
   /* Manual payment accounts shown to students. Empty rows are hidden. */
   payments: {
-    jazzcash: { "Account title": "", "JazzCash number": "" },
-    easypaisa: { "Account title": "", "Easypaisa number": "" },
-    bank: { "Bank": "", "Account title": "", "Account number": "", "IBAN": "" },
+    jazzcash: { "Account title": "ALI RAZA", "JazzCash number": "03009663779" },
+    easypaisa: { "Account title": "ALI RAZA", "Easypaisa number": "03009663779" },
+    sadapay: { "Account title": "ALI RAZA", "SadaPay number": "03009663779" },
   },
 };
