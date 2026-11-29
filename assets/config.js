@@ -1,25 +1,24 @@
 /* ═══════════ YAHYA ALI ACADEMY · SETTINGS (edit these) ═══════════ */
 window.ACADEMY = {
-  supabaseUrl: "https://ebvrmxxfxujqlbxcigmo.supabase.co",
-  supabaseKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVidnJteHhmeHVqcWxieGNpZ21vIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI2MDU2NjksImV4cCI6MjEwODE4MTY2OX0.X4PM9MtPrszEps5MG0rOGrqRKHYpU_ppvUXkddPqmp4",
-
-  coursePrice: 7000,
-  mentorPrice: 100000,
-  mentorDays: "10 to 12",
-  callMinutes: 30,
-  slots: ["11:00", "12:30", "15:00", "16:30", "18:00", "19:30", "21:00"],
-  daysAhead: 14,
-
-  whatsapp: "923089888896",
-  whatsappDisplay: "+92 308 9888896",
-  inboxEmail: "yahyaalii.bnb@gmail.com",
+  /* Backend: "academy" section inside the ember-os Supabase project (acad_* tables). Move to its own project later by changing these two lines. */
+  supabaseUrl: "https://dwfelduzybgtqbyuvlse.supabase.co",
+  supabaseKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR3ZmVsZHV6eWJndHFieXV2bHNlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE4ODQwODEsImV4cCI6MjEwNzQ2MDA4MX0.LFQqwnvmsyHlEtoOOqkixkmVRGR1IPW43QX7KeHfdds",
+  coursePrice: 5000,
   instagram: "https://www.instagram.com/yahyaalii.bnb/",
 
-  /* Payment accounts shown to students. Empty rows are hidden. */
+  /* Support WhatsApp: shown to students only after they submit a payment (Yahya, Nov 29). Empty values are hidden. */
+  whatsapp: "923092336339",
+  whatsappDisplay: "0309 2336339",
+  email: "",
+
+  /* Online gateway (Safepay / JazzCash / Easypaisa merchant). When set, students get a "Pay online" button
+     and access unlocks automatically from the gateway webhook. Leave null to use manual verification only. */
+  gateway: null,         // e.g. { name: "Safepay", checkoutFn: "safepay-checkout" }
+
+  /* Manual payment accounts shown to students. Empty rows are hidden. */
   payments: {
-    bank: { "Bank": "", "Account title": "", "Account number": "", "IBAN": "" },
-    jazzcash: { "Account title": "", "JazzCash number": "" },
-    easypaisa: { "Account title": "", "Easypaisa number": "" },
-    intl: { "Account title": "", "IBAN": "", "SWIFT": "", "Wise / email": "" },
+    jazzcash: { "Account title": "ALI RAZA", "JazzCash number": "03009663779" },
+    easypaisa: { "Account title": "ALI RAZA", "Easypaisa number": "03009663779" },
+    sadapay: { "Account title": "ALI RAZA", "SadaPay number": "03009663779" },
   },
 };
