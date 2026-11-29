@@ -18,8 +18,8 @@
 
   /* Lists */
   const LISTS = {
-    includes: ["9 modules, 46 recorded lessons", "Apna private members area, mobile aur laptop", "Budget, landlord deal, listing, pricing, operations", "4-file toolkit: calculator, checklist, agreement", "Lifetime access aur naye lessons free"],
-    price: ["9 modules, 46 recorded lessons", "HD streaming, mobile aur laptop dono pe", "Har lesson ka homework aur progress tracking", "4-file toolkit: calculator, checklist, agreement, WhatsApp texts", "Naye lessons aur updates free", "Course ke end pe live mentorship ka raasta"],
+    includes: ["9 modules, 46 recorded lessons", "Apna private members area, mobile aur laptop", "Budget, landlord deal, listing, pricing, operations", "PDF toolkit: workbook, checklist, agreement", "Lifetime access aur naye lessons free"],
+    price: ["9 modules, 46 recorded lessons", "HD streaming, mobile aur laptop dono pe", "Har lesson ka homework aur progress tracking", "PDF toolkit: workbook, checklist, agreement, WhatsApp texts + Excel calculator", "Naye lessons aur updates free", "Course ke end pe live mentorship ka raasta"],
   };
   $$("[data-list]").forEach((ul) => {
     ul.innerHTML = LISTS[ul.dataset.list].map((t) => `<li><span class="chk${ul.hasAttribute("data-solid") ? " solid" : ""}">${svg("i-check")}</span>${esc(t)}</li>`).join("");

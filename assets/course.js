@@ -146,10 +146,11 @@ window.COURSE = {
       ] },
   ],
   toolkit: [
-    ["1-budget-breakeven-calculator.xlsx", "Budget aur break-even calculator", "Excel"],
-    ["2-lease-checklist-6-sawal.pdf", "Lease checklist: 6 sawal", "PDF"],
-    ["3-sample-owner-agreement-STR-permission.pdf", "Sample owner agreement (STR permission)", "PDF"],
-    ["4-whatsapp-group-rules-welcome.pdf", "WhatsApp group rules aur welcome texts", "PDF"],
+    ["1-budget-breakeven-workbook.pdf", "Budget aur break-even workbook", "PDF · 7 pages · Module 2"],
+    ["2-lease-checklist-6-sawal.pdf", "Lease checklist: sign se pehle 6 sawal", "PDF · print karein · Lesson 2.5"],
+    ["3-sample-owner-agreement-STR-permission.pdf", "Sample owner agreement (STR permission)", "PDF · 5 pages · Module 4"],
+    ["4-whatsapp-group-rules-welcome.pdf", "WhatsApp group rules aur welcome texts", "PDF · copy-paste · Module 7"],
+    ["1-budget-breakeven-calculator.xlsx", "Bonus: auto calculator (Excel)", "Excel · khud hisaab lagata hai"],
   ],
 };
 

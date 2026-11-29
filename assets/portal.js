@@ -222,7 +222,7 @@
 
   /* ---------- TOOLKIT ---------- */
   function renderToolkit() {
-    $("#tkList").innerHTML = C.toolkit.map(([f, t, k]) => `<div class="tk-item"><span class="tk-ic">${k === "Excel" ? "XLSX" : "PDF"}</span><div><b>${esc(t)}</b><span>${k}</span></div>${S.enrolled ? `<button class="btn btn-ghost btn-sm" data-f="${esc(f)}" type="button">Download</button>` : `<span class="chip">🔒</span>`}</div>`).join("");
+    $("#tkList").innerHTML = C.toolkit.map(([f, t, k]) => `<div class="tk-item"><span class="tk-ic">${/^Excel/.test(k) ? "XLSX" : "PDF"}</span><div><b>${esc(t)}</b><span>${k}</span></div>${S.enrolled ? `<button class="btn btn-ghost btn-sm" data-f="${esc(f)}" type="button">Download</button>` : `<span class="chip">🔒</span>`}</div>`).join("");
     $("#tkList").querySelectorAll("[data-f]").forEach((b) => (b.onclick = async () => {
       const { data, error } = await sb.storage.from("acad-toolkit").createSignedUrl(b.dataset.f, 120, { download: true });
       if (error || !data) return toast("File abhi available nahi."); location.href = data.signedUrl;
