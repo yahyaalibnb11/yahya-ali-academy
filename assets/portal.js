@@ -185,7 +185,10 @@
   function renderEnroll() {
     const box = $("#enrollR");
     clearInterval(S.pollT);
-    if (S.enrolled) { box.innerHTML = `<div class="status ok"><b>✓ Aap enrolled hain</b><p class="muted">Poora course aap ke account mein unlock hai. Naye lessons upload hote hi yahan aa jayenge.</p></div>${supportBox("Course ke baare mein koi masla ho to is number pe message karein.", `Assalam o Alaikum, main ${S.user?.email || ""} se course student hoon.`)}`; return; }
+    /* Enrolled students don't need the price and payment steps */
+    const L = $("#enroll .enroll-l");
+    if (L) { L.querySelector(".e-price").hidden = L.querySelector(".e-steps").hidden = S.enrolled; L.querySelector(".eyebrow").textContent = S.enrolled ? "Aap ka course" : "Unlock full course"; }
+    if (S.enrolled) { box.innerHTML = `<div class="status ok"><b>✓ Aap enrolled hain</b><p class="muted">Poora course (46 lessons) aur toolkit aap ke account mein unlock hai. Lifetime access.</p></div>${supportBox("Course ke baare mein koi masla ho to is number pe message karein.", `Assalam o Alaikum, main ${S.user?.email || ""} se course student hoon.`)}`; return; }
     if (S.pay?.status === "pending") {
       box.innerHTML = `<div class="status pending"><b>Payment verify ho rahi hai</b><p class="muted">Aap ki payment (${esc(S.pay.method)}, ref ${esc(S.pay.txn_ref || "-")}) ${fmtDate(S.pay.created_at)} ko mili. Confirm hote hi ye page khud unlock ho jayega; refresh ki zaroorat nahi.</p></div>${supportBox("Jaldi confirm karwane ke liye payment ka screenshot aur apna email is number pe bhi bhej dein.", `Assalam o Alaikum, maine course ki payment kar di hai. Email: ${S.user?.email || ""} · Ref: ${S.pay.txn_ref || "-"}`)}`;
       S.pollT = setInterval(async () => { await loadState(); if (S.enrolled) { toast("Course unlock ho gaya! Mubarak ho."); renderAll(); S.loadedSlug = null; route(); } }, 15000);
