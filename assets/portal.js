@@ -176,19 +176,25 @@
   }
 
   /* ---------- ENROLL ---------- */
+  /* WhatsApp support box, shown only after a payment is submitted */
+  function supportBox(text, msg) {
+    if (!A.whatsapp) return "";
+    const href = `https://wa.me/${A.whatsapp}?text=${encodeURIComponent(msg)}`;
+    return `<div class="note" style="margin-top:12px"><b>WhatsApp support: <span class="mono">${esc(A.whatsappDisplay || A.whatsapp)}</span></b><br>${esc(text)}<br><a class="btn btn-ghost btn-sm" style="margin-top:10px" href="${href}" target="_blank" rel="noopener">WhatsApp pe message karein</a></div>`;
+  }
   function renderEnroll() {
     const box = $("#enrollR");
     clearInterval(S.pollT);
-    if (S.enrolled) { box.innerHTML = `<div class="status ok"><b>✓ Aap enrolled hain</b><p class="muted">Poora course aap ke account mein unlock hai. Naye lessons upload hote hi yahan aa jayenge.</p></div>`; return; }
+    if (S.enrolled) { box.innerHTML = `<div class="status ok"><b>✓ Aap enrolled hain</b><p class="muted">Poora course aap ke account mein unlock hai. Naye lessons upload hote hi yahan aa jayenge.</p></div>${supportBox("Course ke baare mein koi masla ho to is number pe message karein.", `Assalam o Alaikum, main ${S.user?.email || ""} se course student hoon.`)}`; return; }
     if (S.pay?.status === "pending") {
-      box.innerHTML = `<div class="status pending"><b>Payment verify ho rahi hai</b><p class="muted">Aap ki payment (${esc(S.pay.method)}, ref ${esc(S.pay.txn_ref || "-")}) ${fmtDate(S.pay.created_at)} ko mili. Confirm hote hi ye page khud unlock ho jayega; refresh ki zaroorat nahi.</p></div>`;
+      box.innerHTML = `<div class="status pending"><b>Payment verify ho rahi hai</b><p class="muted">Aap ki payment (${esc(S.pay.method)}, ref ${esc(S.pay.txn_ref || "-")}) ${fmtDate(S.pay.created_at)} ko mili. Confirm hote hi ye page khud unlock ho jayega; refresh ki zaroorat nahi.</p></div>${supportBox("Jaldi confirm karwane ke liye payment ka screenshot aur apna email is number pe bhi bhej dein.", `Assalam o Alaikum, maine course ki payment kar di hai. Email: ${S.user?.email || ""} · Ref: ${S.pay.txn_ref || "-"}`)}`;
       S.pollT = setInterval(async () => { await loadState(); if (S.enrolled) { toast("Course unlock ho gaya! Mubarak ho."); renderAll(); S.loadedSlug = null; route(); } }, 15000);
       return;
     }
     const methods = Object.entries(A.payments);
     const label = { jazzcash: "JazzCash", easypaisa: "Easypaisa", sadapay: "SadaPay", bank: "Bank transfer" };
     box.innerHTML = `
-      ${S.pay?.status === "rejected" ? `<div class="note err">Pichli payment confirm nahi ho saki${S.pay.note ? ": " + esc(S.pay.note) : ""}. Dobara details bhejein.</div>` : ""}
+      ${S.pay?.status === "rejected" ? `<div class="note err">Pichli payment confirm nahi ho saki${S.pay.note ? ": " + esc(S.pay.note) : ""}. Dobara details bhejein.</div>${supportBox("Koi sawal ho to is number pe message karein.", `Assalam o Alaikum, meri course payment confirm nahi hui. Email: ${S.user?.email || ""}`)}` : ""}
       ${A.gateway ? `<button class="btn btn-primary" id="payOnline" type="button">Online pay karein (${esc(A.gateway.name)})</button><p class="fine" style="text-align:center">ya manual payment:</p>` : ""}
       <form class="stack" id="fPay">
         <div class="methods" role="radiogroup" aria-label="Payment method">${methods.map(([k], i) => `<label><input type="radio" name="m" value="${k}" ${i ? "" : "checked"}>${label[k] || k}</label>`).join("")}</div>

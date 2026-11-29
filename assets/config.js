@@ -6,9 +6,9 @@ window.ACADEMY = {
   coursePrice: 5000,
   instagram: "https://www.instagram.com/yahyaalii.bnb/",
 
-  /* Contact: left empty on purpose until Yahya shares the numbers. Empty values are hidden on the site. */
-  whatsapp: "",          // e.g. "923001234567"
-  whatsappDisplay: "",
+  /* Support WhatsApp: shown to students only after they submit a payment (Yahya, Nov 29). Empty values are hidden. */
+  whatsapp: "923092336339",
+  whatsappDisplay: "0309 2336339",
   email: "",
 
   /* Online gateway (Safepay / JazzCash / Easypaisa merchant). When set, students get a "Pay online" button
