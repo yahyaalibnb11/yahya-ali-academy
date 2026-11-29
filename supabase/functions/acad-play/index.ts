@@ -58,6 +58,31 @@ async function playlist(slug: string, rend: string): Promise<{ text: string; src
   return val;
 }
 
+// Readable device name for the admin watch history, e.g. "Chrome on Android".
+function uaLabel(ua: string) {
+  const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Mac OS X|Macintosh/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "Other";
+  const br = /Edg\//.test(ua) ? "Edge" : /SamsungBrowser/.test(ua) ? "Samsung" : /OPR\/|Opera/.test(ua) ? "Opera" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /FxiOS|Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Browser";
+  return `${br} on ${os}`;
+}
+
+// City lookup for viewer IPs (cached per IP in academy_private.ip_geo; a few new IPs per request).
+async function geoOne(ip: string) {
+  const sources = [
+    async () => { const j = await (await fetch(`https://ipwho.is/${ip}?fields=success,city,region,country`, { signal: AbortSignal.timeout(4000) })).json(); return j.success ? j : null; },
+    async () => { const j = await (await fetch(`https://ipapi.co/${ip}/json/`, { signal: AbortSignal.timeout(4000) })).json(); return j.error ? null : { city: j.city, region: j.region, country: j.country_name }; },
+  ];
+  for (const s of sources) { const r = await s().catch(() => null); if (r) return r; }
+  return null;
+}
+async function geoFill(ip: string) {
+  const { data } = await admin.rpc("acad_svc_geo_todo", { p_ip: ip });
+  for (const row of (data || []) as { ip: string }[]) {
+    if (!/^[0-9a-fA-F:.]{3,45}$/.test(row.ip)) continue;
+    const g = await geoOne(row.ip);
+    if (g) await admin.rpc("acad_svc_geo_put", { p_ip: row.ip, p_city: g.city || "", p_region: g.region || "", p_country: g.country || "" });
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const auth = req.headers.get("Authorization") || "";
@@ -70,7 +95,11 @@ Deno.serve(async (req) => {
   const row = Array.isArray(chk) ? chk[0] : chk;
   if (!row?.device_ok) return json({ error: "device" }, 409);
   if (!row?.enrolled && !FREE.has(slug)) return json({ error: "locked" }, 403);
-  admin.rpc("acad_svc_log", { p_user: user.id, p_slug: slug, p_device: device, p_ip: req.headers.get("x-forwarded-for") || "" }).then(() => {});
+  const ip = req.headers.get("x-forwarded-for") || "";
+  admin.rpc("acad_svc_log2", { p_user: user.id, p_slug: slug, p_device: device, p_ip: ip, p_label: uaLabel(req.headers.get("user-agent") || "") }).then(() => {});
+  const g = geoFill(ip).catch(() => {});
+  // deno-lint-ignore no-explicit-any
+  (globalThis as any).EdgeRuntime?.waitUntil?.(g);
 
   const exp = Math.floor(Date.now() / 1000) + TTL;
   const sig = await sign(`${slug}|${user.id}|${device}|${exp}`);

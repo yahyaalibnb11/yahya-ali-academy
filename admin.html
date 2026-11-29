@@ -103,11 +103,13 @@
   }
 
   async function load() {
-    const [{ data: pays }, { data: stu }] = await Promise.all([
+    const [{ data: pays }, { data: stu }, { data: sum }] = await Promise.all([
       sb.from("acad_payments").select("*").order("created_at", { ascending: false }).limit(300),
       sb.rpc("acad_admin_students"),
+      sb.rpc("acad_admin_watch_summary"),
     ]);
     students = stu || [];
+    watchSum = Object.fromEntries((sum || []).map((w) => [w.user_id, w]));
     const byId = Object.fromEntries(students.map((s) => [s.id, s]));
     const pend = (pays || []).filter((p) => p.status === "pending");
     $("#kPend").textContent = pend.length;
@@ -136,16 +138,39 @@
     $("#payList").querySelectorAll("[data-z]").forEach((i) => (i.onclick = () => { const z = document.createElement("div"); z.className = "zoom"; z.innerHTML = `<img src="${i.src}" alt="">`; z.onclick = () => z.remove(); document.body.append(z); }));
     renderStudents();
   }
+  let watchSum = {};
+  /* Flag an account that plays from many devices or cities in 30 days (likely shared) */
+  function watchBadge(id) {
+    const w = watchSum[id]; if (!w) return "";
+    const warn = w.devices >= 3 || w.cities >= 2;
+    return `<small style="display:block;margin-top:4px;color:${warn ? "#ffb057" : "var(--mute)"}">${warn ? "⚠ " : ""}30 din: ${w.devices} device · ${w.cities || 0} shehar${w.city_list ? " (" + esc(w.city_list) + ")" : ""} · ${w.plays} plays</small>`;
+  }
+  async function showHistory(s, row) {
+    const box = row.nextElementSibling?.classList.contains("hist") ? row.nextElementSibling : null;
+    if (box) return box.remove();
+    row.insertAdjacentHTML("afterend", `<div class="hist" style="grid-column:1/-1;padding:12px 16px;border-bottom:1px solid var(--line);font-size:13px"><small style="color:var(--mute)">Load ho raha hai…</small></div>`);
+    const h = row.nextElementSibling;
+    const { data, error } = await sb.rpc("acad_admin_watch", { p_user: s.id });
+    if (error) { h.innerHTML = `<small>History load nahi hui.</small>`; return; }
+    if (!data?.length) { h.innerHTML = `<small style="color:var(--mute)">${esc(s.full_name || "Student")} ne abhi koi lesson nahi chalaya.</small>`; return; }
+    const lesson = (slug) => { const m = /^l-(\d+)-(\d+)$/.exec(slug); return m ? `Lesson ${m[1]}.${m[2]}` : slug === "intro" ? "Intro" : slug; };
+    h.innerHTML = `<b style="display:block;margin-bottom:8px">Watch history · ${esc(s.full_name || "")} (aakhri ${data.length})</b>
+      <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;white-space:nowrap">
+      <tr style="color:var(--mute);text-align:left"><th style="padding:4px 10px 4px 0">Waqt</th><th style="padding:4px 10px">Lesson</th><th style="padding:4px 10px">Device</th><th style="padding:4px 10px">Shehar</th><th style="padding:4px 10px">IP</th></tr>
+      ${data.map((r) => `<tr style="border-top:1px solid var(--line)"><td style="padding:5px 10px 5px 0">${fmtDate(r.at)}</td><td style="padding:5px 10px">${esc(lesson(r.slug))}</td><td style="padding:5px 10px">${esc(r.label)}</td><td style="padding:5px 10px">${esc([r.city, r.country].filter(Boolean).join(", ") || "-")}</td><td style="padding:5px 10px" class="mono">${esc(r.ip || "-")}</td></tr>`).join("")}
+      </table></div><small style="color:var(--mute);display:block;margin-top:8px">Shehar IP se andaza hai. Mobile data pe kabhi qareebi bara shehar dikhta hai.</small>`;
+  }
   function renderStudents() {
     const q = $("#q").value.toLowerCase();
     const rows = students.filter((s) => !q || [s.full_name, s.email, s.phone].join(" ").toLowerCase().includes(q));
     $("#stuList").innerHTML = rows.length ? rows.map((s) => `<div class="srow">
       <div><b>${esc(s.full_name || "-")}</b><small style="color:var(--mute);display:block">${esc(s.email)} · ${esc(s.phone || "")}</small></div>
       <div><span class="chip ${s.status === "active" ? "ok" : ""}">${s.status === "active" ? "Enrolled" : s.status === "revoked" ? "Revoked" : "Free"}</span></div>
-      <div><small style="color:var(--mute)">${esc(s.device || "no device")}${s.last_seen ? " · " + fmtDate(s.last_seen) : ""}</small></div>
-      <div class="acts">${s.status === "active" ? `<button class="btn btn-sm btn-no" data-rev="${s.id}">Access band</button>` : `<button class="btn btn-sm btn-ok" data-grant="${s.id}">Access dein</button>`}<button class="btn btn-sm btn-ghost" data-dev="${s.id}">Device reset</button><button class="btn btn-sm btn-ghost" data-pw="${s.id}">Naya password</button></div></div>`).join("") : `<div class="empty">Koi student nahi mila.</div>`;
+      <div><small style="color:var(--mute)">${esc(s.device || "no device")}${s.last_seen ? " · " + fmtDate(s.last_seen) : ""}</small>${watchBadge(s.id)}</div>
+      <div class="acts">${s.status === "active" ? `<button class="btn btn-sm btn-no" data-rev="${s.id}">Access band</button>` : `<button class="btn btn-sm btn-ok" data-grant="${s.id}">Access dein</button>`}<button class="btn btn-sm btn-ghost" data-dev="${s.id}">Device reset</button><button class="btn btn-sm btn-ghost" data-pw="${s.id}">Naya password</button><button class="btn btn-sm btn-ghost" data-hist="${s.id}">Watch history</button></div></div>`).join("") : `<div class="empty">Koi student nahi mila.</div>`;
     $("#stuList").querySelectorAll("[data-grant],[data-rev]").forEach((b) => (b.onclick = async () => { await sb.rpc("acad_set_access", { p_user: b.dataset.grant || b.dataset.rev, p_active: !!b.dataset.grant }); toast("Update ho gaya"); load(); }));
     $("#stuList").querySelectorAll("[data-dev]").forEach((b) => (b.onclick = async () => { await sb.rpc("acad_reset_device", { p_user: b.dataset.dev }); toast("Device reset. Student agli dafa login pe naya device use kar sakta hai."); load(); }));
+    $("#stuList").querySelectorAll("[data-hist]").forEach((b) => (b.onclick = () => showHistory(students.find((x) => x.id === b.dataset.hist) || {}, b.closest(".srow"))));
     $("#stuList").querySelectorAll("[data-pw]").forEach((b) => (b.onclick = async () => {
       const s = students.find((x) => x.id === b.dataset.pw) || {};
       const row = b.closest(".acts");
