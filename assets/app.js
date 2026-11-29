@@ -37,3 +37,19 @@ async function fn(name, body) {
   let data = null; try { data = await r.json(); } catch {}
   return { ok: r.ok, status: r.status, data };
 }
+/* Show/hide eye button on every password field (login, signup, new password, admin) */
+(function addEyes() {
+  const eye = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const off = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17.3 17.3 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+  document.querySelectorAll('input[type="password"]').forEach((inp) => {
+    if (inp.dataset.eye) return; inp.dataset.eye = "1";
+    const wrap = document.createElement("div"); wrap.style.cssText = "position:relative";
+    inp.parentNode.insertBefore(wrap, inp); wrap.append(inp);
+    inp.style.paddingRight = "48px";
+    const b = document.createElement("button");
+    b.type = "button"; b.innerHTML = eye; b.setAttribute("aria-label", "Password dikhayein");
+    b.style.cssText = "position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:40px;display:grid;place-items:center;border:0;background:none;color:inherit;opacity:.65;cursor:pointer;border-radius:10px";
+    b.onclick = () => { const show = inp.type === "password"; inp.type = show ? "text" : "password"; b.innerHTML = show ? off : eye; b.setAttribute("aria-label", show ? "Password chhupayein" : "Password dikhayein"); inp.focus(); };
+    wrap.append(b);
+  });
+})();
