@@ -21,7 +21,9 @@
 
   $("#fLogin").onsubmit = async (e) => {
     e.preventDefault(); busy(e.target, true);
-    const { error } = await sb.auth.signInWithPassword({ email: $("#liEmail").value.trim(), password: $("#liPass").value });
+    const captchaToken = await Captcha.token(e.target);
+    if (captchaToken === null) { busy(e.target, false); return authMsg(CAPTCHA_FAIL, "err"); }
+    const { error } = await sb.auth.signInWithPassword({ email: $("#liEmail").value.trim(), password: $("#liPass").value, options: { captchaToken } });
     busy(e.target, false);
     if (error) return authMsg(/confirm/i.test(error.message) ? "Pehle apni email confirm karein (inbox ya spam check karein)."
       : error.status === 429 || /rate|many/i.test(error.message) ? "Bohat zyada koshishein. 5 minute baad dobara try karein."
@@ -35,14 +37,17 @@
     const email = $("#suEmail").value.trim().toLowerCase(), password = $("#suPass").value;
     const fix = emailTypo(email);
     if (fix) { busy(e.target, false); $("#suEmail").value = fix; return authMsg(`Email check karein: kya aap ka matlab "${fix}" hai? Maine theek kar diya, ab dobara "Account banayein" dabayein.`, "err"); }
-    const r = await fn("acad-signup", { name, phone, email, password });
+    const captcha = await Captcha.token(e.target);
+    if (captcha === null) { busy(e.target, false); return authMsg(CAPTCHA_FAIL, "err"); }
+    const r = await fn("acad-signup", { name, phone, email, password, captcha });
     if (!r.ok) {
       busy(e.target, false);
       const er = r.data?.error;
       if (er === "exists") { tab("login"); $("#liEmail").value = email; return authMsg("Is email ka account pehle se bana hua hai. Apne password se login karein, ya \"Password bhool gaye?\" dabayein.", "err"); }
-      return authMsg(er === "email" ? "Email sahi likhein." : er === "password" ? "Password kam az kam 6 characters ka ho." : er === "details" ? "Poora naam aur sahi WhatsApp number likhein." : er === "too_many" ? "Bohat zyada koshishein. 10 minute baad try karein." : "Account nahi bana. Internet check kar ke dobara try karein.", "err");
+      return authMsg(er === "email" ? "Email sahi likhein." : er === "password" ? "Password kam az kam 8 characters ka ho." : er === "captcha" ? CAPTCHA_FAIL : er === "details" ? "Poora naam aur sahi WhatsApp number likhein." : er === "too_many" ? "Bohat zyada koshishein. 10 minute baad try karein." : "Account nahi bana. Internet check kar ke dobara try karein.", "err");
     }
-    const { error } = await sb.auth.signInWithPassword({ email, password });
+    const captchaToken = await Captcha.token(e.target); /* tokens are one-time, so a fresh one for the login */
+    const { error } = captchaToken === null ? { error: 1 } : await sb.auth.signInWithPassword({ email, password, options: { captchaToken } });
     busy(e.target, false);
     if (error) { tab("login"); $("#liEmail").value = email; return authMsg("Account ban gaya. Ab login karein.", "ok"); }
     await afterLogin(true);
@@ -51,7 +56,9 @@
     const email = $("#liEmail").value.trim();
     if (!email) return authMsg("Pehle upar apni email likhein, phir dobara dabayein.", "err");
     const b = $("#forgot"); b.disabled = true;
-    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    const captchaToken = await Captcha.token($("#fLogin"));
+    if (captchaToken === null) { b.disabled = false; return authMsg(CAPTCHA_FAIL, "err"); }
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname, captchaToken });
     b.disabled = false;
     if (error && (error.status === 429 || /rate|seconds/i.test(error.message))) return authMsg("Abhi abhi link bheja gaya hai. Thori der baad dobara try karein.", "err");
     authMsg("Agar is email ka account hai to reset link bhej diya hai (spam folder bhi check karein). Email na aaye to course support se naya password mangwa lein.", "ok");

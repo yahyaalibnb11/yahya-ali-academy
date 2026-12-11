@@ -79,3 +79,7 @@ p { margin: 0; }
 .logo small { display: block; font: 600 10px/1.2 var(--f-mono); letter-spacing: .18em; color: var(--mute); text-transform: uppercase; margin-top: 3px; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+
+/* Bot protection widget slot (Turnstile shows a box only when it needs a click) */
+.ts-slot:empty{display:none}
+.ts-slot{display:flex;justify-content:center;min-height:0}
