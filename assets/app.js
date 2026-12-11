@@ -13,6 +13,32 @@ const IS_RECOVERY = /type=recovery/.test(location.hash);
 const sb = supabase.createClient(A.supabaseUrl, A.supabaseKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: "ya-academy-auth" },
 });
+/* Bot protection: Cloudflare Turnstile. Captcha.token(form) returns a fresh one-time token,
+   undefined when no site key is set (protection off), or null when the check failed. */
+const Captcha = (() => {
+  const key = A.turnstileSiteKey; let ready = null, wid = null;
+  const load = () => !key ? Promise.resolve(false) : (ready ??= new Promise((res) => {
+    window.__tsLoad = () => res(true);
+    const s = document.createElement("script");
+    s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=__tsLoad&render=explicit"; s.async = true;
+    s.onerror = () => { ready = null; res(false); }; document.head.append(s);
+  }));
+  if (key) load();
+  async function token(form) {
+    if (!key) return undefined;
+    if (!(await load())) return null;
+    let slot = form.querySelector(".ts-slot");
+    if (!slot) { slot = document.createElement("div"); slot.className = "ts-slot"; form.querySelector("button[type=submit], #forgot")?.before(slot); }
+    if (wid !== null) { try { turnstile.remove(wid); } catch {} wid = null; }
+    return new Promise((res) => {
+      const t = setTimeout(() => res(null), 60000);
+      wid = turnstile.render(slot, { sitekey: key, appearance: "interaction-only", theme: "light",
+        callback: (v) => { clearTimeout(t); res(v); }, "error-callback": () => { clearTimeout(t); res(null); } });
+    });
+  }
+  return { token, on: !!key };
+})();
+const CAPTCHA_FAIL = "Security check poora nahi hua. Page refresh kar ke dobara try karein.";
 function deviceLabel() {
   const ua = navigator.userAgent;
   const os = /iPhone|iPad/.test(ua) ? "iPhone/iPad" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : "Other";

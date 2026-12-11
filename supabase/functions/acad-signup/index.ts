@@ -15,9 +15,16 @@ Deno.serve(async (req) => {
   const email = String(b.email || "").trim().toLowerCase(), password = String(b.password || "");
   const name = String(b.name || "").trim().slice(0, 80), phone = String(b.phone || "").replace(/[^\d+]/g, "").slice(0, 16);
   if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email) || email.length > 120) return json({ error: "email" }, 400);
-  if (password.length < 6 || password.length > 72) return json({ error: "password" }, 400);
+  if (password.length < 8 || password.length > 72) return json({ error: "password" }, 400);
   if (name.length < 2 || phone.replace(/\D/g, "").length < 10) return json({ error: "details" }, 400);
   list.push(now); hits.set(ip, list);
+  // Bot protection: when TURNSTILE_SECRET is set (Edge Function secret), the Turnstile token must pass.
+  const secret = Deno.env.get("TURNSTILE_SECRET");
+  if (secret) {
+    const f = new FormData(); f.append("secret", secret); f.append("response", String(b.captcha || "")); if (ip !== "?") f.append("remoteip", ip);
+    const v = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: f }).then((r) => r.json()).catch(() => ({ success: false }));
+    if (!v.success) return json({ error: "captcha" }, 400);
+  }
   const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: name, phone, app: "academy" } });
   if (error) return json({ error: /already|registered|exists/i.test(error.message) ? "exists" : "failed" }, error.status === 422 ? 409 : 400);
   await admin.from("acad_profiles").upsert({ id: data.user.id, email, full_name: name, phone });
