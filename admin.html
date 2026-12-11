@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Admin · Yahya Ali Academy</title>
 <meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ffb21e'/%3E%3Cstop offset='.5' stop-color='%23ff5a1f'/%3E%3Cstop offset='1' stop-color='%23ff2d55'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='32' y='42' font-family='Arial' font-weight='800' font-size='28' text-anchor='middle' fill='white'%3EYA%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap">
 <link rel="stylesheet" href="assets/brand.css">
 <style>
@@ -99,7 +100,8 @@
     $("#gate").hidden = true; $("#main").hidden = false; $("#logout").hidden = false;
     await load();
     sb.channel("acad-pay").on("postgres_changes", { event: "INSERT", schema: "public", table: "acad_payments" }, () => { toast("Nayi payment aayi"); load(); }).subscribe();
-    setInterval(load, 60000);
+    /* Auto refresh, but never while the admin is typing a reject reason or reading a new password */
+    setInterval(() => { if (!document.querySelector("#payList .acts input, #stuList .pwq, .hist")) load(); }, 60000);
   }
 
   async function load() {
@@ -124,7 +126,7 @@
       const s = byId[p.user_id] || {};
       return `<div class="row"><img src="${esc(urls[p.proof_path] || "")}" alt="Payment proof" data-z>
         <div><b>${esc(s.full_name || "Student")}</b><small>${esc(s.email || "")} · ${esc(s.phone || "")}</small></div>
-        <div><b class="mono">${rs(p.amount)} · ${esc(p.method)}</b><small>Ref: ${esc(p.txn_ref || "-")} · ${fmtDate(p.created_at)}</small></div>
+        <div><b class="mono">${rs(p.amount)} · ${esc({ jazzcash: "JazzCash", easypaisa: "Easypaisa", sadapay: "SadaPay", bank: "Bank" }[p.method] || p.method)}</b><small>Ref: ${esc(p.txn_ref || "-")} · ${fmtDate(p.created_at)}</small></div>
         <div class="acts">${p.status === "pending"
           ? `<button class="btn btn-sm btn-ok" data-ok="${p.id}">Approve · unlock</button><button class="btn btn-sm btn-no" data-no="${p.id}">Reject</button>`
           : `<span class="chip ${p.status === "approved" ? "ok" : ""}">${p.status}</span>`}</div></div>`;
