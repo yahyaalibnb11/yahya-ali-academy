@@ -5,7 +5,7 @@ window.ACADEMY = {
   supabaseKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR3ZmVsZHV6eWJndHFieXV2bHNlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE4ODQwODEsImV4cCI6MjEwNzQ2MDA4MX0.LFQqwnvmsyHlEtoOOqkixkmVRGR1IPW43QX7KeHfdds",
   /* Bot protection (Cloudflare Turnstile) on login, signup and forgot password. Public site key; empty = off.
      The SECRET key never goes here: it lives in Supabase (Auth > Attack Protection, and Edge Functions > Secrets as TURNSTILE_SECRET). */
-  turnstileSiteKey: "",
+  turnstileSiteKey: "0x4AAAAAAGrOoWsTBoSMplsI",
   coursePrice: 5000,
   instagram: "https://www.instagram.com/yahyaalii.bnb/",
 
