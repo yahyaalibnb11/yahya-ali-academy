@@ -101,6 +101,7 @@
   }
 
   /* ---------- APP ---------- */
+  const METHOD = { jazzcash: "JazzCash", easypaisa: "Easypaisa", sadapay: "SadaPay", bank: "Bank transfer" };
   const status = (l) => (!l.v ? "soon" : S.enrolled || C.videos[l.v]?.free ? "avail" : "lock");
   function renderAll() {
     const name = S.profile.full_name || S.user.email.split("@")[0];
@@ -108,6 +109,12 @@
     $("#umName").textContent = name; $("#umEmail").textContent = S.user.email;
     $("#umAdmin").hidden = !S.admin;
     $("#topEnroll").hidden = S.enrolled; $("#upsell").hidden = S.enrolled;
+    /* After a payment is submitted, the banner says it is being checked instead of asking to pay again */
+    const pend = !S.enrolled && S.pay?.status === "pending", up = $("#upsell");
+    up.querySelector("b").textContent = pend ? "Aap ki payment verify ho rahi hai." : "Aap free preview dekh rahe hain.";
+    up.querySelector("span").textContent = pend ? "Confirm hote hi saare 46 lessons khud unlock ho jayenge. Tab tak Welcome lessons dekh sakte hain." : "Poora course (46 lessons + toolkit) unlock karne ke liye Rs 5,000 ki one-time payment karein.";
+    up.querySelector("a").textContent = pend ? "Status dekhein →" : "Payment kaise karein →";
+    $("#topEnroll").hidden = S.enrolled || pend;
     const chip = $("#accessChip"); chip.textContent = S.enrolled ? "Full access" : "Free preview"; chip.className = "chip " + (S.enrolled ? "ok" : "ember");
     renderSide(); renderProgress(); renderEnroll(); renderToolkit();
   }
@@ -190,12 +197,12 @@
     if (L) { L.querySelector(".e-price").hidden = L.querySelector(".e-steps").hidden = S.enrolled; L.querySelector(".eyebrow").textContent = S.enrolled ? "Aap ka course" : "Unlock full course"; }
     if (S.enrolled) { box.innerHTML = `<div class="status ok"><b>✓ Aap enrolled hain</b><p class="muted">Poora course (46 lessons) aur toolkit aap ke account mein unlock hai. Lifetime access.</p></div>${supportBox("Course ke baare mein koi masla ho to is number pe message karein.", `Assalam o Alaikum, main ${S.user?.email || ""} se course student hoon.`)}`; return; }
     if (S.pay?.status === "pending") {
-      box.innerHTML = `<div class="status pending"><b>Payment verify ho rahi hai</b><p class="muted">Aap ki payment (${esc(S.pay.method)}, ref ${esc(S.pay.txn_ref || "-")}) ${fmtDate(S.pay.created_at)} ko mili. Confirm hote hi ye page khud unlock ho jayega; refresh ki zaroorat nahi.</p></div>${supportBox("Jaldi confirm karwane ke liye payment ka screenshot aur apna email is number pe bhi bhej dein.", `Assalam o Alaikum, maine course ki payment kar di hai. Email: ${S.user?.email || ""} · Ref: ${S.pay.txn_ref || "-"}`)}`;
+      box.innerHTML = `<div class="status pending"><b>Payment verify ho rahi hai</b><p class="muted">Aap ki payment (${esc(METHOD[S.pay.method] || S.pay.method)}, ref ${esc(S.pay.txn_ref || "-")}) ${fmtDate(S.pay.created_at)} ko mili. Confirm hote hi ye page khud unlock ho jayega; refresh ki zaroorat nahi.</p></div>${supportBox("Jaldi confirm karwane ke liye payment ka screenshot aur apna email is number pe bhi bhej dein.", `Assalam o Alaikum, maine course ki payment kar di hai. Email: ${S.user?.email || ""} · Ref: ${S.pay.txn_ref || "-"}`)}`;
       S.pollT = setInterval(async () => { await loadState(); if (S.enrolled) { toast("Course unlock ho gaya! Mubarak ho."); renderAll(); S.loadedSlug = null; route(); } }, 15000);
       return;
     }
     const methods = Object.entries(A.payments);
-    const label = { jazzcash: "JazzCash", easypaisa: "Easypaisa", sadapay: "SadaPay", bank: "Bank transfer" };
+    const label = METHOD;
     box.innerHTML = `
       ${S.pay?.status === "rejected" ? `<div class="note err">Pichli payment confirm nahi ho saki${S.pay.note ? ": " + esc(S.pay.note) : ""}. Dobara details bhejein.</div>${supportBox("Koi sawal ho to is number pe message karein.", `Assalam o Alaikum, meri course payment confirm nahi hui. Email: ${S.user?.email || ""}`)}` : ""}
       ${A.gateway ? `<button class="btn btn-primary" id="payOnline" type="button">Online pay karein (${esc(A.gateway.name)})</button><p class="fine" style="text-align:center">ya manual payment:</p>` : ""}
@@ -224,7 +231,7 @@
       const { error } = await sb.from("acad_payments").insert({ user_id: S.user.id, method: box.querySelector("input[name=m]:checked").value, amount: C.price, txn_ref: $("#pRef").value.trim(), proof_path: path });
       busy(e.target, false);
       if (error) return toast("Submit nahi hua, dobara try karein.");
-      await loadState(); renderEnroll(); toast("Payment mil gayi. Confirm hote hi course unlock ho jayega.");
+      await loadState(); renderAll(); toast("Payment mil gayi. Confirm hote hi course unlock ho jayega.");
     };
     if (A.gateway) $("#payOnline").onclick = async () => { const r = await fn(A.gateway.checkoutFn, {}); if (r.ok && r.data?.url) location.href = r.data.url; else toast("Online payment abhi available nahi."); };
   }
