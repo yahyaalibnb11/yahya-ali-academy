@@ -25,6 +25,7 @@
     if (captchaToken === null) { busy(e.target, false); return authMsg(CAPTCHA_FAIL, "err"); }
     const { error } = await sb.auth.signInWithPassword({ email: $("#liEmail").value.trim(), password: $("#liPass").value, options: { captchaToken } });
     busy(e.target, false);
+    if (error && /captcha/i.test(error.message)) return authMsg(CAPTCHA_FAIL, "err");
     if (error) return authMsg(/confirm/i.test(error.message) ? "Pehle apni email confirm karein (inbox ya spam check karein)."
       : error.status === 429 || /rate|many/i.test(error.message) ? "Bohat zyada koshishein. 5 minute baad dobara try karein."
       : !error.status || /fetch|network/i.test(error.message) ? "Internet connection check kar ke dobara try karein."
@@ -61,6 +62,8 @@
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname, captchaToken });
     b.disabled = false;
     if (error && (error.status === 429 || /rate|seconds/i.test(error.message))) return authMsg("Abhi abhi link bheja gaya hai. Thori der baad dobara try karein.", "err");
+    if (error && /captcha/i.test(error.message)) return authMsg(CAPTCHA_FAIL, "err");
+    if (error && (!error.status || /fetch|network/i.test(error.message))) return authMsg("Internet connection check kar ke dobara try karein.", "err");
     authMsg("Agar is email ka account hai to reset link bhej diya hai (spam folder bhi check karein). Email na aaye to course support se naya password mangwa lein.", "ok");
   };
   function showNewPass() {
