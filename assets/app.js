@@ -14,29 +14,57 @@ const sb = supabase.createClient(A.supabaseUrl, A.supabaseKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: "ya-academy-auth" },
 });
 /* Bot protection: Cloudflare Turnstile. Captcha.token(form) returns a fresh one-time token,
-   undefined when no site key is set (protection off), or null when the check failed. */
+   undefined when no site key is set (protection off), or null when the check failed.
+   Each form gets its own widget, started as soon as the page opens (Captcha.warm), so the check
+   is usually done before the person presses Login. A failed check retries by itself a few times
+   (iPhone / iCloud Private Relay sometimes fail the first try). */
 const Captcha = (() => {
-  const key = A.turnstileSiteKey; let ready = null, wid = null;
+  const key = A.turnstileSiteKey; let ready = null;
+  const W = new Map(); // form -> { id, tok, at, waiters, fails }
   const load = () => !key ? Promise.resolve(false) : (ready ??= new Promise((res) => {
     window.__tsLoad = () => res(true);
     const s = document.createElement("script");
     s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=__tsLoad&render=explicit"; s.async = true;
     s.onerror = () => { ready = null; res(false); }; document.head.append(s);
   }));
-  if (key) load();
-  async function token(form) {
-    if (!key) return undefined;
+  const FRESH = 240000; // tokens live 300s; use them only while comfortably fresh
+  const settle = (w, v) => { const ws = w.waiters; w.waiters = []; ws.forEach((f) => f(v)); };
+  async function widget(form) {
+    let w = W.get(form); if (w) return w;
     if (!(await load())) return null;
+    w = { id: null, tok: null, at: 0, waiters: [], fails: 0 }; W.set(form, w);
     let slot = form.querySelector(".ts-slot");
     if (!slot) { slot = document.createElement("div"); slot.className = "ts-slot"; form.querySelector("button[type=submit], #forgot")?.before(slot); }
-    if (wid !== null) { try { turnstile.remove(wid); } catch {} wid = null; }
+    w.id = turnstile.render(slot, {
+      sitekey: key, appearance: "interaction-only", theme: "light", retry: "auto", "retry-interval": 1500, "refresh-expired": "auto",
+      callback: (v) => { w.fails = 0; if (w.waiters.length) settle(w, v); else { w.tok = v; w.at = Date.now(); } },
+      "expired-callback": () => { w.tok = null; },
+      "error-callback": () => {
+        w.tok = null; w.fails++;
+        if (w.fails <= 3) { setTimeout(() => { try { turnstile.reset(w.id); } catch {} }, 1200); return true; }
+        settle(w, null); return true;
+      },
+    });
+    return w;
+  }
+  /* Start the check in the background for a form that is on screen */
+  function warm(form) { if (key && form) widget(form).catch(() => {}); }
+  async function token(form) {
+    if (!key) return undefined;
+    const w = await widget(form); if (!w) return null;
+    if (w.tok && Date.now() - w.at < FRESH) {
+      const v = w.tok; w.tok = null;
+      setTimeout(() => { try { turnstile.reset(w.id); } catch {} }, 0); // get the next one ready (signup needs two)
+      return v;
+    }
+    if (w.fails > 3) { w.fails = 0; try { turnstile.reset(w.id); } catch {} }
     return new Promise((res) => {
-      const t = setTimeout(() => res(null), 60000);
-      wid = turnstile.render(slot, { sitekey: key, appearance: "interaction-only", theme: "light",
-        callback: (v) => { clearTimeout(t); res(v); }, "error-callback": () => { clearTimeout(t); res(null); } });
+      const t = setTimeout(() => { w.waiters = w.waiters.filter((f) => f !== done); res(null); }, 45000);
+      const done = (v) => { clearTimeout(t); res(v); };
+      w.waiters.push(done);
     });
   }
-  return { token, on: !!key };
+  return { token, warm, on: !!key };
 })();
 const CAPTCHA_FAIL = "Security check poora nahi hua. Page refresh kar ke dobara try karein.";
 function deviceLabel() {
