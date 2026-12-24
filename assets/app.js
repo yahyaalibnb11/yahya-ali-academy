@@ -29,22 +29,30 @@ const Captcha = (() => {
   }));
   const FRESH = 240000; // tokens live 300s; use them only while comfortably fresh
   const settle = (w, v) => { const ws = w.waiters; w.waiters = []; ws.forEach((f) => f(v)); };
-  async function widget(form) {
-    let w = W.get(form); if (w) return w;
-    if (!(await load())) return null;
-    w = { id: null, tok: null, at: 0, waiters: [], fails: 0 }; W.set(form, w);
-    let slot = form.querySelector(".ts-slot");
-    if (!slot) { slot = document.createElement("div"); slot.className = "ts-slot"; form.querySelector("button[type=submit], #forgot")?.before(slot); }
-    w.id = turnstile.render(slot, {
+  /* Draw a brand-new widget in the form's slot (a fresh widget is more reliable than turnstile.reset) */
+  function draw(w) {
+    try { if (w.id != null) turnstile.remove(w.id); } catch {}
+    w.slot.innerHTML = ""; const el = document.createElement("div"); w.slot.append(el);
+    w.tok = null; w.gen++; w.started = Date.now(); const gen = w.gen;
+    w.id = turnstile.render(el, {
       sitekey: key, appearance: "interaction-only", theme: "light", retry: "auto", "retry-interval": 1500, "refresh-expired": "auto",
-      callback: (v) => { w.fails = 0; if (w.waiters.length) settle(w, v); else { w.tok = v; w.at = Date.now(); } },
-      "expired-callback": () => { w.tok = null; },
+      callback: (v) => { if (gen !== w.gen) return; w.fails = 0; if (w.waiters.length) settle(w, v); else { w.tok = v; w.at = Date.now(); } },
+      "expired-callback": () => { if (gen === w.gen) w.tok = null; },
       "error-callback": () => {
+        if (gen !== w.gen) return true;
         w.tok = null; w.fails++;
-        if (w.fails <= 3) { setTimeout(() => { try { turnstile.reset(w.id); } catch {} }, 1200); return true; }
+        if (w.fails <= 3) { setTimeout(() => { if (gen === w.gen) draw(w); }, 1200); return true; }
         settle(w, null); return true;
       },
     });
+  }
+  async function widget(form) {
+    let w = W.get(form); if (w) return w;
+    if (!(await load())) return null;
+    let slot = form.querySelector(".ts-slot");
+    if (!slot) { slot = document.createElement("div"); slot.className = "ts-slot"; form.querySelector("button[type=submit], #forgot")?.before(slot); }
+    w = { id: null, slot, tok: null, at: 0, started: 0, waiters: [], fails: 0, gen: 0 }; W.set(form, w);
+    draw(w);
     return w;
   }
   /* Start the check in the background for a form that is on screen */
@@ -54,13 +62,13 @@ const Captcha = (() => {
     const w = await widget(form); if (!w) return null;
     if (w.tok && Date.now() - w.at < FRESH) {
       const v = w.tok; w.tok = null;
-      setTimeout(() => { try { turnstile.reset(w.id); } catch {} }, 0); // get the next one ready (signup needs two)
+      setTimeout(() => draw(w), 0); // get the next one ready (signup needs two, and a wrong password needs a new try)
       return v;
     }
-    if (w.fails > 3) { w.fails = 0; try { turnstile.reset(w.id); } catch {} }
+    if (w.fails > 3 || (!w.waiters.length && Date.now() - w.started > 10000)) { w.fails = 0; draw(w); } // stuck or given up: start over
     return new Promise((res) => {
       const t = setTimeout(() => { w.waiters = w.waiters.filter((f) => f !== done); res(null); }, 45000);
-      const done = (v) => { clearTimeout(t); res(v); };
+      const done = (v) => { clearTimeout(t); res(v); setTimeout(() => draw(w), 0); };
       w.waiters.push(done);
     });
   }
