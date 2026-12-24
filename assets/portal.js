@@ -14,6 +14,7 @@
   function tab(which) {
     $("#tabLogin").setAttribute("aria-selected", which === "login"); $("#tabSignup").setAttribute("aria-selected", which === "signup");
     $("#fLogin").hidden = which !== "login"; $("#fSignup").hidden = which !== "signup"; authMsg("");
+    Captcha.warm(which === "login" ? $("#fLogin") : $("#fSignup")); /* security check starts now, not on submit */
   }
   function authMsg(t, kind = "") { const m = $("#authMsg"); m.hidden = !t; m.className = "note " + kind; m.textContent = t; }
   $("#tabLogin").onclick = () => tab("login"); $("#tabSignup").onclick = () => tab("signup");

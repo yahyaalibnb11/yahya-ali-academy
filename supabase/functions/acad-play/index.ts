@@ -28,12 +28,14 @@ const cache = new Map<string, { at: number; val: { text: string; src: "r2" | "sb
 
 // Videos live in Cloudflare R2 when it holds the lesson; otherwise in Supabase storage (acad-hls).
 // R2 config (endpoint, bucket, key id, secret) is read from academy_private.settings like the other secrets.
-let r2: AwsClient | null = null, R2_EP = "", R2_BUCKET = "", r2loaded = false;
-async function loadR2() {
-  if (r2loaded) return; r2loaded = true;
-  const get = async (k: string) => String((await admin.rpc("acad_svc_setting", { p_k: k })).data || "");
-  const [ep, b, id, sec] = await Promise.all(["r2_endpoint", "r2_bucket", "r2_key_id", "r2_secret"].map(get));
-  if (ep && b && id && sec && ep !== "null") { R2_EP = ep; R2_BUCKET = b; r2 = new AwsClient({ accessKeyId: id, secretAccessKey: sec, service: "s3", region: "auto" }); }
+let r2: AwsClient | null = null, R2_EP = "", R2_BUCKET = "";
+let r2p: Promise<void> | null = null; // one shared load, so parallel callers all wait for it
+function loadR2() {
+  return (r2p ??= (async () => {
+    const get = async (k: string) => String((await admin.rpc("acad_svc_setting", { p_k: k })).data || "");
+    const [ep, b, id, sec] = await Promise.all(["r2_endpoint", "r2_bucket", "r2_key_id", "r2_secret"].map(get));
+    if (ep && b && id && sec && ep !== "null") { R2_EP = ep; R2_BUCKET = b; r2 = new AwsClient({ accessKeyId: id, secretAccessKey: sec, service: "s3", region: "auto" }); }
+  })().catch((e) => { r2p = null; throw e; }));
 }
 const r2url = (k: string) => `${R2_EP.replace(/\/$/, "")}/${R2_BUCKET}/${k}`;
 async function r2sign(k: string, ttl: number) {
@@ -45,7 +47,7 @@ async function playlist(slug: string, rend: string): Promise<{ text: string; src
   const k = `${slug}/${rend}`; const c = cache.get(k);
   if (c && Date.now() - c.at < 600_000) return c.val;
   let val: { text: string; src: "r2" | "sb" } | null = null;
-  await loadR2();
+  await loadR2().catch(() => {});
   if (r2) {
     const r = await r2.fetch(r2url(`${k}/index.m3u8`)).catch(() => null);
     if (r?.ok) val = { text: await r.text(), src: "r2" };
@@ -57,6 +59,9 @@ async function playlist(slug: string, rend: string): Promise<{ text: string; src
   if (val) cache.set(k, { at: Date.now(), val });
   return val;
 }
+
+// Load R2 config and the signing key as soon as the function boots, not on the first student's request.
+loadR2().catch(() => {}); key().catch(() => { hmacKey = null; });
 
 // Readable device name for the admin watch history, e.g. "Chrome on Android".
 function uaLabel(ua: string) {
@@ -105,10 +110,11 @@ Deno.serve(async (req) => {
   const sig = await sign(`${slug}|${user.id}|${device}|${exp}`);
   const keyUrl = `${Deno.env.get("SUPABASE_URL")}/functions/v1/acad-key?s=${slug}&u=${user.id}&d=${encodeURIComponent(device)}&e=${exp}&g=${sig}`;
 
-  const variants = [];
-  for (const r of RENDS) {
+  // All renditions in parallel (was one after another), and the watermark profile at the same time.
+  const profP = admin.from("acad_profiles").select("full_name, phone, email").eq("id", user.id).maybeSingle();
+  const built = await Promise.all(RENDS.map(async (r) => {
     const pl = await playlist(slug, r.name);
-    if (!pl) continue;
+    if (!pl) return null;
     const text = pl.text;
     const segs = text.split("\n").filter((l) => l && !l.startsWith("#"));
     let map: Map<string, string>;
@@ -119,9 +125,10 @@ Deno.serve(async (req) => {
       map = new Map((signed || []).map((x, i) => [segs[i], x.signedUrl]));
     }
     const out = text.split("\n").map((l) => (l && !l.startsWith("#") ? map.get(l) || l : l.replace("KEYURI", keyUrl))).join("\n");
-    variants.push({ ...r, playlist: out });
-  }
+    return { ...r, playlist: out };
+  }));
+  const variants = built.filter(Boolean);
   if (!variants.length) return json({ error: "not uploaded" }, 404);
-  const { data: prof } = await admin.from("acad_profiles").select("full_name, phone, email").eq("id", user.id).maybeSingle();
+  const { data: prof } = await profP;
   return json({ variants, mark: { email: prof?.email || user.email, phone: prof?.phone || "", id: user.id.slice(0, 8) } });
 });

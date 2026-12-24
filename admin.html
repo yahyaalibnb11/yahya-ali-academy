@@ -73,20 +73,26 @@
   </section>
 </main>
 
-<script src="assets/config.js?v=20261211b"></script>
+<script src="assets/config.js?v=20261224b"></script>
 <script src="assets/vendor/supabase.js"></script>
-<script src="assets/app.js?v=20261211b"></script>
+<script src="assets/app.js?v=20261224b"></script>
 <script>
 (() => {
   const $ = (s) => document.querySelector(s);
   let students = [];
   $("#fLogin").onsubmit = async (e) => {
     e.preventDefault();
+    const btn = e.target.querySelector("button[type=submit]"); btn.dataset.t ??= btn.textContent;
+    const done = (msg) => { btn.disabled = false; btn.textContent = btn.dataset.t; if (msg != null) $("#gMsg").textContent = msg; };
+    btn.disabled = true; btn.textContent = "Ruk jayein…"; $("#gMsg").textContent = "";
     const captchaToken = await Captcha.token(e.target);
-    if (captchaToken === null) return ($("#gMsg").textContent = CAPTCHA_FAIL);
+    if (captchaToken === null) return done(CAPTCHA_FAIL);
     const { error } = await sb.auth.signInWithPassword({ email: $("#em").value.trim(), password: $("#pw").value, options: { captchaToken } });
-    if (error) return ($("#gMsg").textContent = "Email ya password ghalat hai.");
-    boot();
+    if (error) return done(/captcha/i.test(error.message) ? CAPTCHA_FAIL
+      : error.status === 429 || /rate|many/i.test(error.message) ? "Bohat zyada koshishein. 5 minute baad dobara try karein."
+      : !error.status || /fetch|network/i.test(error.message) ? "Internet connection check kar ke dobara try karein."
+      : "Email ya password ghalat hai.");
+    done(); boot();
   };
   $("#logout").onclick = async () => { await sb.auth.signOut(); location.reload(); };
   document.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => {
@@ -96,9 +102,9 @@
 
   async function boot() {
     const { data: { user } } = await sb.auth.getUser();
-    if (!user) { $("#gate").hidden = false; return; }
+    if (!user) { $("#gate").hidden = false; Captcha.warm($("#fLogin")); return; }
     const { data: isAdmin } = await sb.rpc("acad_is_admin");
-    if (!isAdmin) { $("#gate").hidden = false; $("#gMsg").textContent = "Ye account admin nahi hai."; return; }
+    if (!isAdmin) { $("#gate").hidden = false; $("#gMsg").textContent = "Ye account admin nahi hai."; Captcha.warm($("#fLogin")); return; }
     $("#gate").hidden = true; $("#main").hidden = false; $("#logout").hidden = false;
     await load();
     sb.channel("acad-pay").on("postgres_changes", { event: "INSERT", schema: "public", table: "acad_payments" }, () => { toast("Nayi payment aayi"); load(); }).subscribe();
